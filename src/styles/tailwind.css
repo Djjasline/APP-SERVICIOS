@@ -69,6 +69,14 @@
   }
 }
 
+/* At mobile zoom-out, allow the app's scroll area to fill the visual viewport.
+   Without VisualViewport support the original 100vh layout remains in place. */
+@media screen and (max-width: 1024px) {
+  .app-viewport {
+    height: var(--app-zoom-height, 100vh);
+  }
+}
+
 /* =============================
    LIQUID GLASS THEME
 ============================= */

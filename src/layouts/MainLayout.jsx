@@ -12,6 +12,7 @@ import AutoCapitalizeInputs from "@/components/AutoCapitalizeInputs";
 import { clearAppBadge, setAppBadgeCount } from "@/utils/appBadge";
 import { playNotificationSound, unlockNotificationSound } from "@/utils/notificationSound";
 import { useNotificaciones } from "@/hooks/useNotificaciones";
+import { mobileZoomViewportHeight } from "@/utils/mobileZoomViewport.mjs";
 
 const normalizeEmail = (value) => String(value || "").trim().toLowerCase();
 const signatureGestureSelector = ".signature-pad-canvas, [data-signature-field='true']";
@@ -67,6 +68,7 @@ async function forceAppReload() {
 }
 
 export default function MainLayout() {
+  const viewportRef = useRef(null);
   const [openSidebar, setOpenSidebar] = useState(true);
   const [openMenu, setOpenMenu] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -106,6 +108,30 @@ export default function MainLayout() {
       : "modo dark";
   const isWidePage = location.pathname.startsWith("/operaciones/bodega");
   const hasOnlineChatUsers = Object.keys(usuariosOnline).some((userId) => userId !== user?.id);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const root = viewportRef.current;
+    if (!viewport || !root) return undefined;
+    const update = () => {
+      const height = mobileZoomViewportHeight({
+        width: document.documentElement.clientWidth,
+        layoutHeight: document.documentElement.clientHeight,
+        visualHeight: viewport.height,
+        scale: viewport.scale,
+      });
+      if (height === null) root.style.removeProperty("--app-zoom-height");
+      else root.style.setProperty("--app-zoom-height", `${height}px`);
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    window.addEventListener("resize", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      window.removeEventListener("resize", update);
+      root.style.removeProperty("--app-zoom-height");
+    };
+  }, []);
 
   useEffect(() => {
     unreadRef.current = unread;
@@ -380,7 +406,8 @@ export default function MainLayout() {
 
   return (
     <div
-      className={`flex h-screen transition-colors duration-300 ${
+      ref={viewportRef}
+      className={`app-viewport flex h-screen transition-colors duration-300 ${
         isLiquid
           ? "relative overflow-hidden bg-[#06142f] text-white"
           : isBlueDark
