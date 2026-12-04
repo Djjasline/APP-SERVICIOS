@@ -111,6 +111,27 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // El manifiesto puede cambiar la orientación de la app instalada; no servir
+  // indefinidamente una copia antigua cuando hay conexión.
+  if (url.pathname === "/manifest.json") {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_NAME);
+        try {
+          const response = await fetch(event.request, { cache: "no-cache" });
+          if (response.ok && (response.headers.get("content-type") || "").includes("json")) {
+            await cache.put("/manifest.json", response.clone()).catch(() => {});
+            return response;
+          }
+        } catch {
+          // Conservar la copia anterior para uso sin conexión.
+        }
+        return (await cache.match("/manifest.json")) || new Response("", { status: 503 });
+      })()
+    );
+    return;
+  }
+
   if (event.request.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
     event.respondWith(
       (async () => {
