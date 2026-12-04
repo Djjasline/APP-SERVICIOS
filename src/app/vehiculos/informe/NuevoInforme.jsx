@@ -216,18 +216,6 @@ const [firmaClienteEditada, setFirmaClienteEditada] = useState(false);
 
 const sigTecnico = useRef(null);
 const sigCliente = useRef(null);
-  const resizeCanvas = (canvas) => {
-  if (!canvas) return;
-
-  const ratio = Math.max(window.devicePixelRatio || 1, 1);
-
-  const rect = canvas.getBoundingClientRect();
-
-  canvas.width = rect.width * ratio;
-  canvas.height = rect.height * ratio;
-
-  canvas.getContext("2d").scale(ratio, ratio);
-};
 
   /* ===========================
      PRELLENAR TÉCNICO LOGUEADO
@@ -258,32 +246,6 @@ const sigCliente = useRef(null);
   }, []);
  
 
-useEffect(() => {
-  const resize = () => {
-    const canvasTecnico = sigTecnico.current?.getCanvas();
-    const canvasCliente = sigCliente.current?.getCanvas();
-
-    if (canvasTecnico) resizeCanvas(canvasTecnico);
-    if (canvasCliente) resizeCanvas(canvasCliente);
-  };
-
-  resize();
-
-  const observer = new ResizeObserver(() => resize());
-
-  const containerTecnico = sigTecnico.current?.getCanvas()?.parentElement;
-  const containerCliente = sigCliente.current?.getCanvas()?.parentElement;
-
-  if (containerTecnico) observer.observe(containerTecnico);
-  if (containerCliente) observer.observe(containerCliente);
-
-  window.addEventListener("resize", resize);
-
-  return () => {
-    observer.disconnect();
-    window.removeEventListener("resize", resize);
-  };
-}, []);
   /* ===========================
      CARGAR INFORME EXISTENTE
   =========================== */

@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import ReactSignatureCanvas from "react-signature-canvas";
+import { resizeSignatureCanvas } from "./resizeSignatureCanvas.mjs";
 import { useAuth } from "@/context/AuthContext";
 import { loadUserSignatureDataUrl } from "@/services/userSignatureService";
 
@@ -131,14 +132,9 @@ const SignatureCanvasField = forwardRef(function SignatureCanvasField(
     const nextHeight = Math.round(height);
     if (canvas.width === nextWidth && canvas.height === nextHeight) return;
 
-    const dataUrl = signature.isEmpty?.() ? "" : canvas.toDataURL("image/png");
-
-    canvas.width = nextWidth;
-    canvas.height = nextHeight;
+    resizeSignatureCanvas(signature, nextWidth, nextHeight, () => document.createElement("canvas"));
     canvas.style.width = "100%";
     canvas.style.height = "100%";
-    signature.clear?.();
-    if (dataUrl) signature.fromDataURL?.(dataUrl);
   }, [canvasProps.height, canvasProps.width]);
 
   useLayoutEffect(() => {
@@ -211,6 +207,7 @@ const SignatureCanvasField = forwardRef(function SignatureCanvasField(
   const canvas = (
     <ReactSignatureCanvas
       {...props}
+      clearOnResize={false}
       ref={internalRef}
       onBegin={(...args) => {
         setDefaultMessage("");
