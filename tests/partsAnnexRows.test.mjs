@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createDefaultPartsAnnexRows, getPartsAnnexItemNumbers, hasPartsAnnexRowContent, insertPartsAnnexSection, isPartsAnnexSection, normalizePartsAnnexRows, removePartsAnnexRow } from "../src/utils/partsAnnexRows.mjs";
+import { createDefaultPartsAnnexRows, getPartsAnnexItemNumbers, hasPartsAnnexRowContent, insertPartsAnnexItem, insertPartsAnnexSection, isPartsAnnexSection, movePartsAnnexItem, normalizePartsAnnexRows, removePartsAnnexRow } from "../src/utils/partsAnnexRows.mjs";
 
 test("elimina solo la fila elegida y conserva el orden sin modificar el original", () => {
   const rows = [
@@ -74,4 +74,29 @@ test("inserta títulos antes, entre y después de ítems sin alterar los origina
   assert.equal(normalizePartsAnnexRows(result)[1].extra, 5);
   assert.equal(insertPartsAnnexSection(rows, -1), rows);
   assert.equal(insertPartsAnnexSection(rows, 3), rows);
+});
+
+test("inserta un ítem vacío en cualquier posición sin modificar las filas existentes", () => {
+  const rows = [{ tipoFilaAnexo: "seccion", titulo: "A" }, { descripcion: "Primera", otroDato: "conservar" }, { tipoFilaAnexo: "seccion", titulo: "B" }, { descripcion: "Última" }];
+  for (const index of [0, 2, rows.length]) {
+    const result = insertPartsAnnexItem(rows, index);
+    assert.deepEqual(result[index], createDefaultPartsAnnexRows(1)[0]);
+    assert.deepEqual(result.filter((_, i) => i !== index), rows);
+  }
+  assert.equal(insertPartsAnnexItem(rows, -1), rows);
+  assert.equal(insertPartsAnnexItem(rows, rows.length + 1), rows);
+});
+
+test("mueve un ítem entre filas y secciones conservando todos sus datos y el orden restante", () => {
+  const rows = [{ tipoFilaAnexo: "seccion", titulo: "A" }, { descripcion: "Primera", numeroParte: "001", extra: "dato" }, { tipoFilaAnexo: "seccion", titulo: "B" }, { descripcion: "Última", observaciones: "nota" }];
+  const original = structuredClone(rows);
+  const moved = movePartsAnnexItem(rows, 1, 1);
+  assert.deepEqual(moved, [rows[0], rows[2], rows[1], rows[3]]);
+  assert.deepEqual(getPartsAnnexItemNumbers(moved), [null, null, 1, 2]);
+  assert.deepEqual(movePartsAnnexItem(moved, 2, -1), rows);
+  assert.deepEqual(movePartsAnnexItem(rows, 3, -1), [rows[0], rows[1], rows[3], rows[2]]);
+  assert.equal(movePartsAnnexItem(rows, 3, 1), rows);
+  assert.equal(movePartsAnnexItem(rows, 0, 1), rows);
+  assert.equal(movePartsAnnexItem(rows, 1, 0), rows);
+  assert.deepEqual(rows, original);
 });

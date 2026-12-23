@@ -16,6 +16,21 @@ export function insertPartsAnnexSection(rows, index) {
   return [...rows.slice(0, index), { tipoFilaAnexo: "seccion", titulo: "" }, ...rows.slice(index)];
 }
 
+export function insertPartsAnnexItem(rows, index) {
+  if (!Array.isArray(rows) || !Number.isInteger(index) || index < 0 || index > rows.length) return rows;
+  return [...rows.slice(0, index), ...createDefaultPartsAnnexRows(1), ...rows.slice(index)];
+}
+
+export function movePartsAnnexItem(rows, index, direction) {
+  if (!Array.isArray(rows) || !Number.isInteger(index) || ![-1, 1].includes(direction) ||
+      index < 0 || index >= rows.length || isPartsAnnexSection(rows[index])) return rows;
+  const target = index + direction;
+  if (target < 0 || target >= rows.length) return rows;
+  const result = [...rows];
+  [result[index], result[target]] = [result[target], result[index]];
+  return result;
+}
+
 export function getPartsAnnexItemNumbers(rows) {
   let number = 0;
   return rows.map((row) => isPartsAnnexSection(row) ? null : ++number);

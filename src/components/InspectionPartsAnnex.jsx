@@ -1,10 +1,10 @@
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import { FolderPlus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FolderPlus, Plus, Trash2 } from "lucide-react";
 import AutoResizeInput from "@/components/AutoResizeInput";
 import { getVehicleReferenceCatalog } from "@/services/warehouseInventoryService";
 import { formatPartsDescription, toSentenceCase } from "@/utils/sentenceCase.mjs";
 import { isReferenceInteraction, showReferenceDropdown } from "@/utils/partsReferenceDropdown.mjs";
-import { createDefaultPartsAnnexRows, getPartsAnnexItemNumbers, hasPartsAnnexRowContent, insertPartsAnnexSection, isPartsAnnexSection, normalizePartsAnnexRows, removePartsAnnexRow } from "@/utils/partsAnnexRows.mjs";
+import { createDefaultPartsAnnexRows, getPartsAnnexItemNumbers, hasPartsAnnexRowContent, insertPartsAnnexItem, insertPartsAnnexSection, isPartsAnnexSection, movePartsAnnexItem, normalizePartsAnnexRows, removePartsAnnexRow } from "@/utils/partsAnnexRows.mjs";
 import { appendImportedParts, readPartsAnnexFile } from "@/utils/partsAnnexImport.mjs";
 
 export { createDefaultPartsAnnexRows, normalizePartsAnnexRows } from "@/utils/partsAnnexRows.mjs";
@@ -153,6 +153,20 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
     onChange([...items, ...createDefaultPartsAnnexRows(1)]);
   };
 
+  const insertRow = (index) => {
+    setActiveRow(null);
+    setSearchText("");
+    setMatches([]);
+    onChange(insertPartsAnnexItem(items, index));
+  };
+
+  const moveRow = (index, direction) => {
+    setActiveRow(null);
+    setSearchText("");
+    setMatches([]);
+    onChange(movePartsAnnexItem(items, index, direction));
+  };
+
   const addSection = (index) => {
     setActiveRow(null);
     setSearchText("");
@@ -192,7 +206,7 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
 
       {enabled && (
         <>
-          <p className="text-xs text-slate-600 print:hidden">Para insertar un título antes de una fila, pulsa el icono azul de carpeta en esa fila.</p>
+          <p className="text-xs text-slate-600 print:hidden">Usa + para insertar un ítem antes de una fila, la carpeta para insertar un título y las flechas para mover ítems.</p>
           <table className="pdf-table w-full">
             <thead>
               <tr>
@@ -201,7 +215,7 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
                 <th style={{ width: 135 }}>N° PARTE</th>
                 <th>DESCRIPCIÓN / NOMBRE</th>
                 <th>OBSERVACIONES</th>
-                <th className="print:hidden" style={{ width: 88 }} aria-label="Acciones"></th>
+                <th className="print:hidden" style={{ width: 120 }} aria-label="Acciones"></th>
               </tr>
             </thead>
             <tbody>
@@ -217,6 +231,7 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
                     />
                   </td>
                   <td className="print:hidden text-center align-middle">
+                    <button type="button" onClick={() => insertRow(index)} className="inline-flex rounded p-1.5 text-emerald-700 hover:bg-emerald-50" aria-label={`Insertar ítem antes de la fila ${index + 1}`} title="Insertar ítem antes de esta fila"><Plus size={16} aria-hidden="true" /></button>
                     <button type="button" onClick={() => addSection(index)} className="inline-flex rounded p-2 text-blue-700 hover:bg-blue-50" aria-label={`Insertar título antes de la fila ${index + 1}`} title="Insertar título antes de esta fila"><FolderPlus size={16} aria-hidden="true" /></button>
                     <button type="button" onClick={() => removeRow(index)} className="inline-flex rounded p-2 text-red-600 hover:bg-red-50" aria-label={`Eliminar título de sección en fila ${index + 1}`} title="Eliminar título de sección"><Trash2 size={16} aria-hidden="true" /></button>
                   </td>
@@ -271,6 +286,9 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
                     />
                   </td>
                   <td className="print:hidden text-center align-middle">
+                    <button type="button" onClick={() => moveRow(index, -1)} disabled={index === 0} className="inline-flex rounded p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-30" aria-label={`Subir ítem ${itemNumbers[index]}`} title="Subir ítem"><ArrowUp size={16} aria-hidden="true" /></button>
+                    <button type="button" onClick={() => moveRow(index, 1)} disabled={index === items.length - 1} className="inline-flex rounded p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-30" aria-label={`Bajar ítem ${itemNumbers[index]}`} title="Bajar ítem"><ArrowDown size={16} aria-hidden="true" /></button>
+                    <button type="button" onClick={() => insertRow(index)} className="inline-flex rounded p-1.5 text-emerald-700 hover:bg-emerald-50" aria-label={`Insertar ítem antes de la fila ${index + 1}`} title="Insertar ítem antes de esta fila"><Plus size={16} aria-hidden="true" /></button>
                     <button type="button" onClick={() => addSection(index)} className="inline-flex rounded p-2 text-blue-700 hover:bg-blue-50" aria-label={`Insertar título antes de la fila ${index + 1}`} title="Insertar título antes de esta fila"><FolderPlus size={16} aria-hidden="true" /></button>
                     <button
                       type="button"

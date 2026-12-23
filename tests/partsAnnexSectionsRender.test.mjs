@@ -4,6 +4,9 @@ import { readFile } from "node:fs/promises";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
+import { movePartsAnnexItem } from "../src/utils/partsAnnexRows.mjs";
+import { createPartsAnnexWorkbook } from "../src/utils/partsAnnexExcel.mjs";
+import { readPartsAnnexFile } from "../src/utils/partsAnnexImport.mjs";
 
 test("los cuatro formularios con anexo usan el mismo editor y PDF", async () => {
   for (const [form, pdf] of [
@@ -44,10 +47,21 @@ test("el editor y el PDF muestran secciones, piezas y numeración en el orden co
     }
     assert.match(form, /Insertar título antes de la fila 2/);
     assert.match(form, /Eliminar ítem 2/);
+    assert.match(form, /Insertar ítem antes de la fila 2/);
+    assert.match(form, /Subir ítem 1/);
+    assert.match(form, /Bajar ítem 1/);
     assert.match(pdf, />1<\/td>/);
     assert.match(pdf, />2<\/td>/);
     assert.doesNotMatch(pdf, />3<\/td>/);
     assert.equal(renderToStaticMarkup(React.createElement(component.InspectionPartsAnnexPdf, { rows, enabled: false })), "");
+
+    const moved = movePartsAnnexItem(rows, 1, 1);
+    const movedPdf = renderToStaticMarkup(React.createElement(component.InspectionPartsAnnexPdf, { rows: moved, styles: { sectionTitle: {}, tbl: {}, th: {}, cell: {} } }));
+    assert.ok(movedPdf.indexOf("Sistema B") < movedPdf.indexOf("Primera"));
+    const blob = new Blob([createPartsAnnexWorkbook(moved)]);
+    Object.defineProperty(blob, "name", { value: "anexo.xlsx" });
+    const imported = await readPartsAnnexFile(blob);
+    assert.deepEqual(imported.map((row) => row.titulo || row.descripcion), ["Sistema A", "Sistema B", "Primera", "Segunda"]);
   } finally {
     await vite.close();
     if (previousUrl === undefined) delete process.env.VITE_SUPABASE_URL; else process.env.VITE_SUPABASE_URL = previousUrl;
