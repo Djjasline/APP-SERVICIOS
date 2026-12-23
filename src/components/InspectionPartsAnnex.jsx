@@ -1,10 +1,10 @@
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { FolderPlus, Trash2 } from "lucide-react";
 import AutoResizeInput from "@/components/AutoResizeInput";
 import { getVehicleReferenceCatalog } from "@/services/warehouseInventoryService";
 import { formatPartsDescription, toSentenceCase } from "@/utils/sentenceCase.mjs";
 import { isReferenceInteraction, showReferenceDropdown } from "@/utils/partsReferenceDropdown.mjs";
-import { createDefaultPartsAnnexRows, hasPartsAnnexRowContent, normalizePartsAnnexRows, removePartsAnnexRow } from "@/utils/partsAnnexRows.mjs";
+import { createDefaultPartsAnnexRows, getPartsAnnexItemNumbers, hasPartsAnnexRowContent, insertPartsAnnexSection, isPartsAnnexSection, normalizePartsAnnexRows, removePartsAnnexRow } from "@/utils/partsAnnexRows.mjs";
 import { appendImportedParts, readPartsAnnexFile } from "@/utils/partsAnnexImport.mjs";
 
 export { createDefaultPartsAnnexRows, normalizePartsAnnexRows } from "@/utils/partsAnnexRows.mjs";
@@ -17,6 +17,7 @@ function getRowSearchText(row) {
 
 export default function InspectionPartsAnnex({ rows, onChange, enabled = true, onEnabledChange }) {
   const items = normalizePartsAnnexRows(rows);
+  const itemNumbers = getPartsAnnexItemNumbers(items);
   const [activeRow, setActiveRow] = useState(null);
   const [searchText, setSearchText] = useState("");
   const deferredSearchText = useDeferredValue(searchText);
@@ -79,7 +80,7 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
   const addImportedRows = () => {
     if (!importPreview) return;
     onChange(appendImportedParts(itemsRef.current, importPreview.rows));
-    setImportMessage(`Se agregaron ${importPreview.rows.length} ítem(s) al formulario. Guarda el registro para conservar los cambios.`);
+    setImportMessage(`Se agregaron ${importPreview.rows.length} fila(s) al formulario. Guarda el registro para conservar los cambios.`);
     setImportPreview(null);
     setActiveRow(null);
     setMatches([]);
@@ -152,8 +153,16 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
     onChange([...items, ...createDefaultPartsAnnexRows(1)]);
   };
 
+  const addSection = (index) => {
+    setActiveRow(null);
+    setSearchText("");
+    setMatches([]);
+    onChange(insertPartsAnnexSection(items, index));
+  };
+
   const removeRow = (index) => {
-    if (hasPartsAnnexRowContent(items[index]) && !window.confirm(`¿Eliminar el ítem ${index + 1} del anexo?`)) return;
+    const label = isPartsAnnexSection(items[index]) ? "el título de sección" : `el ítem ${itemNumbers[index]}`;
+    if (hasPartsAnnexRowContent(items[index]) && !window.confirm(`¿Eliminar ${label} del anexo?`)) return;
     setActiveRow(null);
     setSearchText("");
     setMatches([]);
@@ -183,6 +192,7 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
 
       {enabled && (
         <>
+          <p className="text-xs text-slate-600 print:hidden">Para insertar un título antes de una fila, pulsa el icono azul de carpeta en esa fila.</p>
           <table className="pdf-table w-full">
             <thead>
               <tr>
@@ -191,13 +201,29 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
                 <th style={{ width: 135 }}>N° PARTE</th>
                 <th>DESCRIPCIÓN / NOMBRE</th>
                 <th>OBSERVACIONES</th>
-                <th className="print:hidden" style={{ width: 48 }} aria-label="Acciones"></th>
+                <th className="print:hidden" style={{ width: 88 }} aria-label="Acciones"></th>
               </tr>
             </thead>
             <tbody>
-              {items.map((row, index) => (
+              {items.map((row, index) => isPartsAnnexSection(row) ? (
+                <tr key={index} className="bg-slate-100">
+                  <td colSpan={5}>
+                    <AutoResizeInput
+                      className="pdf-input w-full font-bold"
+                      value={row.titulo ?? ""}
+                      placeholder="Título del sistema o sección"
+                      aria-label={`Título de sección en fila ${index + 1}`}
+                      onChange={(event) => updateRow(index, "titulo", event.target.value)}
+                    />
+                  </td>
+                  <td className="print:hidden text-center align-middle">
+                    <button type="button" onClick={() => addSection(index)} className="inline-flex rounded p-2 text-blue-700 hover:bg-blue-50" aria-label={`Insertar título antes de la fila ${index + 1}`} title="Insertar título antes de esta fila"><FolderPlus size={16} aria-hidden="true" /></button>
+                    <button type="button" onClick={() => removeRow(index)} className="inline-flex rounded p-2 text-red-600 hover:bg-red-50" aria-label={`Eliminar título de sección en fila ${index + 1}`} title="Eliminar título de sección"><Trash2 size={16} aria-hidden="true" /></button>
+                  </td>
+                </tr>
+              ) : (
                 <tr key={index}>
-                  <td className="text-center font-semibold">{index + 1}</td>
+                  <td className="text-center font-semibold">{itemNumbers[index]}</td>
                   <td>
                     <AutoResizeInput
                       className="pdf-input w-full"
@@ -245,12 +271,13 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
                     />
                   </td>
                   <td className="print:hidden text-center align-middle">
+                    <button type="button" onClick={() => addSection(index)} className="inline-flex rounded p-2 text-blue-700 hover:bg-blue-50" aria-label={`Insertar título antes de la fila ${index + 1}`} title="Insertar título antes de esta fila"><FolderPlus size={16} aria-hidden="true" /></button>
                     <button
                       type="button"
                       onClick={() => removeRow(index)}
                       className="inline-flex items-center justify-center rounded p-2 text-red-600 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-400"
-                      aria-label={`Eliminar ítem ${index + 1}`}
-                      title={`Eliminar ítem ${index + 1}`}
+                      aria-label={`Eliminar ítem ${itemNumbers[index]}`}
+                      title={`Eliminar ítem ${itemNumbers[index]}`}
                     >
                       <Trash2 size={16} aria-hidden="true" />
                     </button>
@@ -268,6 +295,9 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
             >
               + Agregar más ítems
             </button>
+            <button type="button" onClick={() => addSection(items.length)} className="rounded-md border border-blue-700 bg-white px-4 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 print:hidden">
+              + Agregar título de sección al final
+            </button>
             <button type="button" onClick={downloadExcel} disabled={exporting} className="rounded-md border border-emerald-700 bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 print:hidden">
               {exporting ? "Preparando Excel..." : "Descargar anexo en Excel"}
             </button>
@@ -281,17 +311,17 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
           {importMessage && <p role="status" className="text-xs text-emerald-700">{importMessage}</p>}
           {importPreview && (
             <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs print:hidden">
-              <p className="font-semibold text-blue-900">{importPreview.name}: {importPreview.rows.length} ítem(s) encontrados en la primera hoja.</p>
-              <p>Se agregarán a las filas existentes, sin reemplazarlas ni eliminar duplicados. Solo se importan cantidad, número de parte, descripción y observaciones (Service Note).</p>
+              <p className="font-semibold text-blue-900">{importPreview.name}: {importPreview.rows.length} fila(s) encontradas en la primera hoja.</p>
+              <p>Se agregarán a las filas existentes, sin reemplazarlas ni eliminar duplicados. Los títulos incluidos en un Excel exportado por la app también se conservan.</p>
               <p>Para conservar ceros iniciales, guarda los números de parte como texto en Excel.</p>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse bg-white text-left">
                   <thead><tr><th className="border p-1">Cantidad</th><th className="border p-1">N° parte</th><th className="border p-1">Descripción</th><th className="border p-1">Observaciones</th></tr></thead>
-                  <tbody>{importPreview.rows.slice(0, 5).map((row, index) => <tr key={index}><td className="border p-1">{row.cantidad}</td><td className="border p-1">{row.numeroParte}</td><td className="border p-1">{row.descripcion}</td><td className="border p-1">{row.observaciones}</td></tr>)}</tbody>
+                  <tbody>{importPreview.rows.slice(0, 5).map((row, index) => isPartsAnnexSection(row) ? <tr key={index}><td className="border bg-slate-100 p-1 font-bold" colSpan={4}>{row.titulo}</td></tr> : <tr key={index}><td className="border p-1">{row.cantidad}</td><td className="border p-1">{row.numeroParte}</td><td className="border p-1">{row.descripcion}</td><td className="border p-1">{row.observaciones}</td></tr>)}</tbody>
                 </table>
               </div>
               {importPreview.rows.length > 5 && <p>Se muestran las primeras 5 filas.</p>}
-              <div className="flex flex-wrap gap-2"><button type="button" onClick={addImportedRows} className="rounded bg-blue-700 px-3 py-1.5 font-semibold text-white hover:bg-blue-800">Agregar {importPreview.rows.length} ítem(s)</button><button type="button" onClick={() => setImportPreview(null)} className="rounded border border-slate-400 bg-white px-3 py-1.5 font-semibold">Cancelar</button></div>
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={addImportedRows} className="rounded bg-blue-700 px-3 py-1.5 font-semibold text-white hover:bg-blue-800">Agregar {importPreview.rows.length} fila(s)</button><button type="button" onClick={() => setImportPreview(null)} className="rounded border border-slate-400 bg-white px-3 py-1.5 font-semibold">Cancelar</button></div>
             </div>
           )}
         </>
@@ -338,6 +368,7 @@ export function InspectionPartsAnnexPdf({ rows, styles, enabled = true }) {
   if (enabled === false) return null;
 
   const items = normalizePartsAnnexRows(rows).filter(hasPartsAnnexRowContent);
+  const itemNumbers = getPartsAnnexItemNumbers(items);
 
   if (items.length === 0) return null;
 
@@ -357,9 +388,11 @@ export function InspectionPartsAnnexPdf({ rows, styles, enabled = true }) {
           </tr>
         </thead>
         <tbody>
-          {items.map((row, index) => (
+          {items.map((row, index) => isPartsAnnexSection(row) ? (
+            <tr key={index}><td colSpan={5} style={{ ...S.cell, backgroundColor: "#e2e8f0", fontWeight: 700, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{row.titulo}</td></tr>
+          ) : (
             <tr key={index}>
-              <td style={{ ...S.cell, textAlign: "center", fontWeight: 700 }}>{index + 1}</td>
+              <td style={{ ...S.cell, textAlign: "center", fontWeight: 700 }}>{itemNumbers[index]}</td>
               <td style={{ ...S.cell, textAlign: "center", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{row.cantidad === "" ? "—" : row.cantidad}</td>
               <td style={{ ...S.cell, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{row.numeroParte === "" ? "—" : row.numeroParte}</td>
               <td style={{ ...S.cell, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{formatPartsDescription(row.descripcion) || "—"}</td>

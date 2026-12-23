@@ -15,6 +15,25 @@ test("lee un archivo exportado sin perder textos, observaciones ni ceros", async
   assert.deepEqual(await readPartsAnnexFile(file(createPartsAnnexWorkbook(rows))), rows);
 });
 
+test("conserva secciones intercaladas al exportar y volver a importar", async () => {
+  const rows = [
+    { tipoFilaAnexo: "seccion", titulo: "SISTEMA HIDRÁULICO & CONTROL" },
+    { cantidad: "2", numeroParte: "001", descripcion: "Válvula", observaciones: "Revisar" },
+    { tipoFilaAnexo: "seccion", titulo: "Sistema neumático" },
+    { cantidad: "1", numeroParte: "002", descripcion: "Cilindro", observaciones: "" },
+  ];
+  assert.deepEqual(await readPartsAnnexFile(file(createPartsAnnexWorkbook(rows))), rows);
+  const existing = [{ descripcion: "Existente" }, { tipoFilaAnexo: "seccion", titulo: "" }];
+  assert.deepEqual(appendImportedParts(existing, rows), [...existing, ...rows]);
+});
+
+test("no interpreta una descripción ordinaria como título ni descarta datos en una sección inválida", () => {
+  const header = ["Quantity Ordered", "Part Number", "Description", "Service Note", "Tipo fila anexo"];
+  assert.deepEqual(parsePartsAnnexSheet([header, ["", "", "Sistema hidráulico", "", ""]]),
+    [{ cantidad: "", numeroParte: "", descripcion: "Sistema hidráulico", observaciones: "" }]);
+  assert.throws(() => parsePartsAnnexSheet([header, ["Título", "001", "Pieza", "", "seccion"]]), /también contiene datos/);
+});
+
 test("lee un Excel con textos compartidos y celdas numéricas como la plantilla", async () => {
   const xml = (content) => strToU8(`<?xml version="1.0" encoding="UTF-8"?>${content}`);
   const files = zipSync({

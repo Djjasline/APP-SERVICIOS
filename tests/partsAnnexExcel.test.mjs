@@ -52,3 +52,19 @@ test("exporta descripciones históricas en tipo oración sin modificar el origen
   assert.match(sheet, /AB-001/);
   assert.equal(rows[0].descripcion, "SELLO DE GRASA (GREASE SEAL)");
 });
+
+test("muestra títulos en filas combinadas y conserva el formato de piezas", () => {
+  const rows = [
+    { tipoFilaAnexo: "seccion", titulo: "Sistema & carrete" },
+    { cantidad: "2", numeroParte: "001", descripcion: "Codo" },
+    { tipoFilaAnexo: "seccion", titulo: "Neumático" },
+  ];
+  const files = unzipSync(createPartsAnnexWorkbook(rows));
+  const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
+  assert.match(sheet, /<c r="A2" s="2"[^>]*>.*?Sistema &amp; carrete/);
+  assert.match(sheet, /<mergeCell ref="A2:P2"\/>/);
+  assert.match(sheet, /<mergeCell ref="A4:P4"\/>/);
+  assert.match(sheet, /<c r="B3"[^>]*>.*?001/);
+  assert.match(sheet, /<col min="17" max="17" hidden="1"/);
+  assert.doesNotMatch(sheet, /<f>/);
+});

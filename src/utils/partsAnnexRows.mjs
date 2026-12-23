@@ -7,6 +7,20 @@ export function createDefaultPartsAnnexRows(count = 5) {
   }));
 }
 
+export function isPartsAnnexSection(row) {
+  return row?.tipoFilaAnexo === "seccion";
+}
+
+export function insertPartsAnnexSection(rows, index) {
+  if (!Array.isArray(rows) || !Number.isInteger(index) || index < 0 || index > rows.length) return rows;
+  return [...rows.slice(0, index), { tipoFilaAnexo: "seccion", titulo: "" }, ...rows.slice(index)];
+}
+
+export function getPartsAnnexItemNumbers(rows) {
+  let number = 0;
+  return rows.map((row) => isPartsAnnexSection(row) ? null : ++number);
+}
+
 export function normalizePartsAnnexRows(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return createDefaultPartsAnnexRows();
 
@@ -20,6 +34,7 @@ export function normalizePartsAnnexRows(rows) {
 }
 
 export function hasPartsAnnexRowContent(row) {
+  if (isPartsAnnexSection(row)) return String(row.titulo ?? "").trim().length > 0;
   return [row?.descripcion, row?.numeroParte, row?.nParte, row?.cantidad, row?.observaciones ?? row?.observacion]
     .some((value) => String(value ?? "").trim().length > 0);
 }

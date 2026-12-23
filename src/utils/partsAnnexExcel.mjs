@@ -1,6 +1,6 @@
 import { zipSync, strToU8 } from "fflate";
 import { formatPartsDescription } from "./sentenceCase.mjs";
-import { normalizePartsAnnexRows } from "./partsAnnexRows.mjs";
+import { hasPartsAnnexRowContent, isPartsAnnexSection, normalizePartsAnnexRows } from "./partsAnnexRows.mjs";
 
 const HEADER = [
   "Quantity Ordered", "Part Number", "Description", "List Price",
@@ -22,23 +22,37 @@ function xmlText(value) {
 
 export function getPartsAnnexExportRows(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return [];
-  return normalizePartsAnnexRows(rows).map((row) => ({
+  return normalizePartsAnnexRows(rows).filter(hasPartsAnnexRowContent).map((row) => isPartsAnnexSection(row) ? ({
+    tipoFilaAnexo: "seccion",
+    titulo: text(row.titulo),
+  }) : ({
     descripcion: formatPartsDescription(row?.descripcion),
     numeroParte: text(row?.numeroParte),
     cantidad: text(row?.cantidad),
     observaciones: text(row?.observaciones),
-  })).filter((row) => [row.descripcion, row.numeroParte, row.cantidad, row.observaciones].some((value) => value.trim()));
+  }));
 }
 
 export function createPartsAnnexWorkbook(rows) {
   const items = getPartsAnnexExportRows(rows);
   if (!items.length) throw new Error("Agrega al menos un ítem al anexo antes de descargarlo.");
-  const table = [HEADER, ...items.map((row) => [
-    row.cantidad, row.numeroParte, row.descripcion, "", "", "", row.observaciones,
-    "", "", "", "", "", "", "", "", "",
-  ])];
+  const hasSections = items.some(isPartsAnnexSection);
+  const table = [
+    hasSections ? [...HEADER, "Tipo fila anexo"] : HEADER,
+    ...items.map((row) => isPartsAnnexSection(row)
+      ? [row.titulo, ...Array(15).fill(""), "seccion"]
+      : [row.cantidad, row.numeroParte, row.descripcion, "", "", "", row.observaciones,
+        "", "", "", "", "", "", "", "", "", ...(hasSections ? [""] : [])]),
+  ];
+  const mergeRefs = [];
   const sheetRows = table.map((values, index) => {
-    const cells = values.map((value, column) => `<c r="${"ABCDEFGHIJKLMNOP"[column]}${index + 1}"${index === 0 ? ' s="1"' : ""} t="inlineStr"><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`).join("");
+    const section = index > 0 && isPartsAnnexSection(items[index - 1]);
+    if (section) mergeRefs.push(`A${index + 1}:P${index + 1}`);
+    const cells = values.map((value, column) => {
+      if (section && column > 0 && column < 16) return "";
+      const style = index === 0 ? ' s="1"' : (section && column === 0 ? ' s="2"' : "");
+      return `<c r="${"ABCDEFGHIJKLMNOPQ"[column]}${index + 1}"${style} t="inlineStr"><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`;
+    }).join("");
     return `<row r="${index + 1}">${cells}</row>`;
   }).join("");
   const xml = (content) => strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${content}`);
@@ -47,8 +61,8 @@ export function createPartsAnnexWorkbook(rows) {
     "_rels/.rels": xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
     "xl/workbook.xml": xml('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'),
     "xl/_rels/workbook.xml.rels": xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'),
-    "xl/styles.xml": xml('<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>'),
-    "xl/worksheets/sheet1.xml": xml(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows}</sheetData></worksheet>`),
+    "xl/styles.xml": xml('<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment wrapText="1"/></xf></cellXfs></styleSheet>'),
+    "xl/worksheets/sheet1.xml": xml(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${hasSections ? '<cols><col min="17" max="17" hidden="1" width="15" customWidth="1"/></cols>' : ""}<sheetData>${sheetRows}</sheetData>${mergeRefs.length ? `<mergeCells count="${mergeRefs.length}">${mergeRefs.map((ref) => `<mergeCell ref="${ref}"/>`).join("")}</mergeCells>` : ""}</worksheet>`),
   });
 }
 

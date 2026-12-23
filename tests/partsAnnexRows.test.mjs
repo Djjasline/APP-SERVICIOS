@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createDefaultPartsAnnexRows, hasPartsAnnexRowContent, normalizePartsAnnexRows, removePartsAnnexRow } from "../src/utils/partsAnnexRows.mjs";
+import { createDefaultPartsAnnexRows, getPartsAnnexItemNumbers, hasPartsAnnexRowContent, insertPartsAnnexSection, isPartsAnnexSection, normalizePartsAnnexRows, removePartsAnnexRow } from "../src/utils/partsAnnexRows.mjs";
 
 test("elimina solo la fila elegida y conserva el orden sin modificar el original", () => {
   const rows = [
@@ -54,6 +54,24 @@ test("el anexo usa confirmación e iconos individuales en lugar de eliminar últ
   const source = readFileSync(new URL("../src/components/InspectionPartsAnnex.jsx", import.meta.url), "utf8");
   assert.match(source, /hasPartsAnnexRowContent\(items\[index\]\).*window\.confirm/);
   assert.match(source, /onClick=\{\(\) => removeRow\(index\)\}/);
-  assert.match(source, /aria-label=\{`Eliminar ítem \$\{index \+ 1\}`\}/);
+  assert.match(source, /aria-label=\{`Eliminar ítem \$\{itemNumbers\[index\]\}`\}/);
   assert.doesNotMatch(source, /Eliminar último|removeLastRow/);
+});
+
+test("inserta títulos antes, entre y después de ítems sin alterar los originales ni su numeración", () => {
+  const rows = [{ descripcion: "A", extra: 5 }, { descripcion: "B" }];
+  const original = structuredClone(rows);
+  let result = insertPartsAnnexSection(rows, 0);
+  result[0].titulo = "Sistema 1";
+  result = insertPartsAnnexSection(result, 2);
+  result[2].titulo = "Sistema 2";
+  result = insertPartsAnnexSection(result, result.length);
+  assert.deepEqual(rows, original);
+  assert.deepEqual(getPartsAnnexItemNumbers(result), [null, 1, null, 2, null]);
+  assert.equal(isPartsAnnexSection(result[2]), true);
+  assert.equal(hasPartsAnnexRowContent(result[2]), true);
+  assert.equal(hasPartsAnnexRowContent(result[4]), false);
+  assert.equal(normalizePartsAnnexRows(result)[1].extra, 5);
+  assert.equal(insertPartsAnnexSection(rows, -1), rows);
+  assert.equal(insertPartsAnnexSection(rows, 3), rows);
 });

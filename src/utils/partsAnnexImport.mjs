@@ -45,6 +45,7 @@ export function parsePartsAnnexSheet(sheet) {
     if (candidate.cantidad !== undefined && (candidate.numeroParte !== undefined || candidate.descripcion !== undefined)) {
       headerIndex = index;
       columns = candidate;
+      columns.tipoFilaAnexo = sheet[index].findIndex((value) => normalizeHeader(value) === "tipo fila anexo");
       break;
     }
   }
@@ -52,8 +53,16 @@ export function parsePartsAnnexSheet(sheet) {
   if (sheet.length - headerIndex - 1 > MAX_ROWS) throw new Error(`El archivo supera el límite de ${MAX_ROWS} filas. Divide la lista en varios archivos.`);
 
   const items = sheet.slice(headerIndex + 1).map((row, index) => {
+    const rowNumber = headerIndex + index + 2;
+    if (columns.tipoFilaAnexo >= 0 && String(row?.[columns.tipoFilaAnexo] ?? "").trim().toLowerCase() === "seccion") {
+      const titulo = cellText(row?.[columns.cantidad], rowNumber);
+      if ([columns.numeroParte, columns.descripcion, columns.observaciones].some((col) => String(row?.[col] ?? "").trim())) {
+        throw new Error(`La fila ${rowNumber} está marcada como título pero también contiene datos de pieza. Revísala antes de importar.`);
+      }
+      return { tipoFilaAnexo: "seccion", titulo };
+    }
     const result = {};
-    for (const field of Object.keys(aliases)) result[field] = cellText(row?.[columns[field]], headerIndex + index + 2);
+    for (const field of Object.keys(aliases)) result[field] = cellText(row?.[columns[field]], rowNumber);
     return result;
   }).filter(hasPartsAnnexRowContent);
   if (!items.length) throw new Error("No se encontraron filas con datos en las columnas del anexo.");
