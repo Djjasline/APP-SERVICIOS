@@ -4,7 +4,7 @@ import AutoResizeInput from "@/components/AutoResizeInput";
 import { getVehicleReferenceCatalog } from "@/services/warehouseInventoryService";
 import { formatPartsDescription, toSentenceCase } from "@/utils/sentenceCase.mjs";
 import { isReferenceInteraction, showReferenceDropdown } from "@/utils/partsReferenceDropdown.mjs";
-import { createDefaultPartsAnnexRows, getPartsAnnexItemNumbers, hasPartsAnnexRowContent, insertPartsAnnexItem, insertPartsAnnexSection, isPartsAnnexSection, movePartsAnnexItem, normalizePartsAnnexRows, removePartsAnnexRow } from "@/utils/partsAnnexRows.mjs";
+import { clearPartsAnnexRows, createDefaultPartsAnnexRows, getPartsAnnexItemNumbers, hasPartsAnnexRowContent, insertPartsAnnexItem, insertPartsAnnexSection, isPartsAnnexSection, movePartsAnnexItem, normalizePartsAnnexRows, removePartsAnnexRow } from "@/utils/partsAnnexRows.mjs";
 import { appendImportedParts, readPartsAnnexFile } from "@/utils/partsAnnexImport.mjs";
 
 export { createDefaultPartsAnnexRows, normalizePartsAnnexRows } from "@/utils/partsAnnexRows.mjs";
@@ -183,6 +183,15 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
     onChange(removePartsAnnexRow(items, index));
   };
 
+  const clearAllRows = () => {
+    const cleared = clearPartsAnnexRows((message) => window.confirm(message));
+    if (!cleared) return;
+    setActiveRow(null);
+    setSearchText("");
+    setMatches([]);
+    onChange(cleared);
+  };
+
   return (
     <section className="space-y-2">
       <div className="flex flex-col gap-2 border-b pb-2 sm:flex-row sm:items-center sm:justify-between">
@@ -323,6 +332,9 @@ export default function InspectionPartsAnnex({ rows, onChange, enabled = true, o
               {importing ? "Leyendo Excel..." : "Cargar anexo desde Excel"}
               <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={importing} className="sr-only" onChange={previewExcel} />
             </label>
+            <button type="button" onClick={clearAllRows} className="inline-flex items-center justify-center gap-1 rounded-md border border-red-600 bg-white px-4 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-400 print:hidden">
+              <Trash2 size={14} aria-hidden="true" /> Eliminar todo el listado
+            </button>
           </div>
           {exportError && <p role="alert" className="text-xs text-red-700">{exportError}</p>}
           {importError && <p role="alert" className="text-xs text-red-700">{importError}</p>}

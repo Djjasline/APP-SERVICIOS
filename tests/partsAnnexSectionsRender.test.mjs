@@ -50,6 +50,8 @@ test("el editor y el PDF muestran secciones, piezas y numeración en el orden co
     assert.match(form, /Insertar ítem antes de la fila 2/);
     assert.match(form, /Subir ítem 1/);
     assert.match(form, /Bajar ítem 1/);
+    assert.match(form, /Eliminar todo el listado/);
+    assert.doesNotMatch(pdf, /Eliminar todo el listado/);
     assert.match(pdf, />1<\/td>/);
     assert.match(pdf, />2<\/td>/);
     assert.doesNotMatch(pdf, />3<\/td>/);

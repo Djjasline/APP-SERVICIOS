@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createDefaultPartsAnnexRows, getPartsAnnexItemNumbers, hasPartsAnnexRowContent, insertPartsAnnexItem, insertPartsAnnexSection, isPartsAnnexSection, movePartsAnnexItem, normalizePartsAnnexRows, removePartsAnnexRow } from "../src/utils/partsAnnexRows.mjs";
+import { clearPartsAnnexRows, createDefaultPartsAnnexRows, getPartsAnnexItemNumbers, hasPartsAnnexRowContent, insertPartsAnnexItem, insertPartsAnnexSection, isPartsAnnexSection, movePartsAnnexItem, normalizePartsAnnexRows, removePartsAnnexRow } from "../src/utils/partsAnnexRows.mjs";
 
 test("elimina solo la fila elegida y conserva el orden sin modificar el original", () => {
   const rows = [
@@ -99,4 +99,12 @@ test("mueve un ítem entre filas y secciones conservando todos sus datos y el or
   assert.equal(movePartsAnnexItem(rows, 0, 1), rows);
   assert.equal(movePartsAnnexItem(rows, 1, 0), rows);
   assert.deepEqual(rows, original);
+});
+
+test("vaciar el anexo solicita confirmación y solo devuelve una fila vacía si se acepta", () => {
+  let prompt;
+  assert.equal(clearPartsAnnexRows((message) => { prompt = message; return false; }), null);
+  assert.match(prompt, /todos los ítems y títulos de sección/);
+  assert.match(prompt, /no se puede deshacer/);
+  assert.deepEqual(clearPartsAnnexRows(() => true), createDefaultPartsAnnexRows(1));
 });

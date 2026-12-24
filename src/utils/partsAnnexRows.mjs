@@ -59,3 +59,8 @@ export function removePartsAnnexRow(rows, index) {
   const remaining = rows.filter((_, rowIndex) => rowIndex !== index);
   return remaining.length ? remaining : createDefaultPartsAnnexRows(1);
 }
+
+export function clearPartsAnnexRows(confirmClear) {
+  if (!confirmClear("¿Eliminar todos los ítems y títulos de sección de este anexo? Esta acción no se puede deshacer.")) return null;
+  return createDefaultPartsAnnexRows(1);
+}
