@@ -115,22 +115,6 @@ const todosLosItems = [
 /* ── IMAGEN BASE HIDRO ── */
 const EQUIPO_IMG_PATH = "/hidro-base.png";
 
-const addBaseImage = () => {
-  const actuales = data.estadoEquipo?.imagenes || [];
-  if (actuales.length >= 12) { alert("Máximo 12 fotografías"); return; }
-  if (actuales.some((img) => img.url === EQUIPO_IMG_PATH)) return;
-  setData((prev) => ({
-    ...prev,
-    estadoEquipo: {
-      ...prev.estadoEquipo,
-      imagenes: [
-        ...(prev.estadoEquipo?.imagenes || []),
-        { id: `base-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, url: EQUIPO_IMG_PATH, puntos: [] },
-      ],
-    },
-  }));
-};
-
 const fieldPlaceholders = {
   referenciaContrato: "Ej: información dada por el asesor comercial, gestor interno del área de operaciones o dentro de la base de datos",
   pedidoDemanda: "Ej: P-23-046 o D-45821",
@@ -197,6 +181,21 @@ const superAdminActivo =
   const sigCliente = useRef(null);
 
   const [data, setData]                     = useState(emptyForm);
+  const addBaseImage = () => {
+    const actuales = data.estadoEquipo?.imagenes || [];
+    if (actuales.length >= 12) { alert("Máximo 12 fotografías"); return; }
+    if (actuales.some((img) => img.url === EQUIPO_IMG_PATH)) return;
+    setData((prev) => ({
+      ...prev,
+      estadoEquipo: {
+        ...prev.estadoEquipo,
+        imagenes: [
+          ...(prev.estadoEquipo?.imagenes || []),
+          { id: `base-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, url: EQUIPO_IMG_PATH, puntos: [] },
+        ],
+      },
+    }));
+  };
   const [loadedRecordId, setLoadedRecordId] = useState(id ? null : "new");
   const recordLoaded = loadedRecordId === (id || "new");
   const [createdAt, setCreatedAt] = useState(id ? null : new Date().toISOString());
